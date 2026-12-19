@@ -31,7 +31,7 @@ struct VisionClassifier: ImageClassifying {
 
     func classify(_ image: UIImage) async throws -> [Prediction] {
         guard let cgImage = image.cgImage else { throw ClassifierError.badImage }
-        let orientation = CGImagePropertyOrientation(image.imageOrientation)
+        let orientation = CGImagePropertyOrientation(uiOrientation: image.imageOrientation)
         let minimum = minimumConfidence
         let limit = maxResults
 
@@ -55,5 +55,22 @@ struct VisionClassifier: ImageClassifying {
                     )
                 }
         }.value
+    }
+}
+
+extension CGImagePropertyOrientation {
+    /// UIImage and EXIF orientation use different raw values, so map them explicitly.
+    init(uiOrientation: UIImage.Orientation) {
+        switch uiOrientation {
+        case .up: self = .up
+        case .upMirrored: self = .upMirrored
+        case .down: self = .down
+        case .downMirrored: self = .downMirrored
+        case .left: self = .left
+        case .leftMirrored: self = .leftMirrored
+        case .right: self = .right
+        case .rightMirrored: self = .rightMirrored
+        @unknown default: self = .up
+        }
     }
 }
