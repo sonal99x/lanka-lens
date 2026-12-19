@@ -1,0 +1,89 @@
+name: LankaLens
+options:
+  bundleIdPrefix: lk.sonal
+  deploymentTarget:
+    iOS: "17.0"
+    tvOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  LankaLens:
+    type: application
+    platform: iOS
+    sources: [Sources/LankaLens]
+    info:
+      path: Sources/LankaLens/Info.plist
+      properties:
+        CFBundleDisplayName: Lanka Lens
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: Lanka Lens uses the camera to identify food and plants.
+        NSLocationWhenInUseUsageDescription: Lanka Lens pins each find on the map where you found it.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lk.sonal.lankalens
+        TARGETED_DEVICE_FAMILY: "1,2"
+  LankaLensTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/LankaLensTests]
+    dependencies:
+      - target: LankaLens
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  LankaLensUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/LankaLensUITests]
+    dependencies:
+      - target: LankaLens
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  QuizNightTV:
+    type: application
+    platform: tvOS
+    sources: [Sources/QuizNightTV]
+    info:
+      path: Sources/QuizNightTV/Info.plist
+      properties:
+        CFBundleDisplayName: Quiz Night
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lk.sonal.quiznight
+  QuizNightTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Tests/QuizNightTVUITests]
+    dependencies:
+      - target: QuizNightTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  LankaLens:
+    build:
+      targets:
+        LankaLens: all
+    test:
+      targets: [LankaLensTests, LankaLensUITests]
+  QuizNightTV:
+    build:
+      targets:
+        QuizNightTV: all
+    test:
+      targets: [QuizNightTVUITests]

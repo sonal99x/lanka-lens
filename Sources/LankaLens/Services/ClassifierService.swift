@@ -1,0 +1,59 @@
+import UIKit
+import Vision
+
+/// A single label returned by the classifier.
+struct Prediction: Identifiable, Equatable {
+    let id = UUID()
+    let label: String
+    let confidence: Double
+
+    static func == (lhs: Prediction, rhs: Prediction) -> Bool {
+        lhs.label == rhs.label && lhs.confidence == rhs.confidence
+    }
+}
+
+enum ClassifierError: LocalizedError {
+    case badImage
+
+    var errorDescription: String? { "That image could not be read." }
+}
+
+/// Abstraction so the view model can be tested with a fake classifier.
+protocol ImageClassifying {
+    func classify(_ image: UIImage) async throws -> [Prediction]
+}
+
+/// On-device image classification using Apple's Vision framework (`VNClassifyImageRequest`).
+/// No network and no image ever leaves the phone.
+struct VisionClassifier: ImageClassifying {
+    var minimumConfidence: Float = 0.1
+    var maxResults = 5
+
+    func classify(_ image: UIImage) async throws -> [Prediction] {
+        guard let cgImage = image.cgImage else { throw ClassifierError.badImage }
+        let orientation = CGImagePropertyOrientation(image.imageOrientation)
+        let minimum = minimumConfidence
+        let limit = maxResults
+
+        // Vision is CPU/GPU heavy, so keep it off the main actor.
+        return try await Task.detached(priority: .userInitiated) {
+            let request = VNClassifyImageRequest()
+            #if targetEnvironment(simulator)
+            // The simulator has no Neural Engine; force CPU so the request succeeds.
+            request.usesCPUOnly = true
+            #endif
+            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
+            try handler.perform([request])
+            let observations = request.results ?? []
+            return observations
+                .filter { $0.confidence >= minimum }
+                .prefix(limit)
+                .map {
+                    Prediction(
+                        label: $0.identifier.replacingOccurrences(of: "_", with: " ").capitalized,
+                        confidence: Double($0.confidence)
+                    )
+                }
+        }.value
+    }
+}
