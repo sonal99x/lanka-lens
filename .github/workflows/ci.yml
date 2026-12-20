@@ -88,6 +88,8 @@ jobs:
         timeout-minutes: 15
         run: |
           set -o pipefail
+          # Job control gives background jobs the default SIGINT handling, so simctl can finalize the mp4.
+          set -m
           xcrun simctl io "$TV_UDID" recordVideo --codec=h264 --force demo-tvos.mp4 > build/rec.log 2>&1 &
           REC=$!
           sleep 3
