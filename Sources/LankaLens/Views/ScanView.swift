@@ -7,7 +7,7 @@ struct ScanView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var viewModel = ScanViewModel()
+    @State private var viewModel = ScanViewModel(classifier: ClassifierFactory.make())
     @State private var location = LocationProvider()
     @State private var pickerItem: PhotosPickerItem?
     @State private var showCamera = false
@@ -125,6 +125,12 @@ struct ScanView: View {
                 }
                 .cardStyle()
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                if ClassifierFactory.isDemoMode {
+                    Label("Demo mode: simulated result (the CI simulator has no ML hardware)",
+                          systemImage: "info.circle")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")

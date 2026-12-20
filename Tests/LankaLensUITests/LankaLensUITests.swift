@@ -8,7 +8,7 @@ final class LankaLensUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"]
+        app.launchArguments = ["-uiTesting", "-demoClassifier"]
         app.launch()
     }
 
@@ -53,7 +53,7 @@ final class LankaLensUITests: XCTestCase {
 final class DemoTourUITests: XCTestCase {
     func testDemoTour() {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"]
+        app.launchArguments = ["-uiTesting", "-demoClassifier"]
         app.launch()
         pause(2)
 
