@@ -88,7 +88,7 @@ jobs:
         timeout-minutes: 15
         run: |
           set -o pipefail
-          xcrun simctl io "$TV_UDID" recordVideo --codec=h264 --force demo-tvos.mp4 &
+          xcrun simctl io "$TV_UDID" recordVideo --codec=h264 --force demo-tvos.mp4 > build/rec.log 2>&1 &
           REC=$!
           sleep 3
           STATUS=0
@@ -101,6 +101,8 @@ jobs:
           # Never wait forever for the recorder: give it 20s to finish the file, then force-kill.
           for _ in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
           kill -9 $REC 2>/dev/null || true
+          echo "--- recorder log"; cat build/rec.log || true
+          ls -lh demo-tvos.mp4 || echo "demo-tvos.mp4 was NOT created"
           exit $STATUS
 
       - uses: actions/upload-artifact@v4
@@ -109,5 +111,6 @@ jobs:
           name: tvos-results
           path: |
             demo-tvos.mp4
+            build/rec.log
             build/tv-tests.xcresult
             build/tv.log
