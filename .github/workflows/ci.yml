@@ -36,6 +36,7 @@ jobs:
             -destination "id=$SIM_UDID" \
             -skip-testing:LankaLensUITests/DemoTourUITests \
             -resultBundlePath build/tests.xcresult | tee build/xcodebuild.log | tail -n 80
+          grep -E "VISION_(RAW|FINAL)" build/xcodebuild.log || true
 
       - name: Record demo video
         continue-on-error: true

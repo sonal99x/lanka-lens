@@ -26,8 +26,19 @@ protocol ImageClassifying {
 /// On-device image classification using Apple's Vision framework (`VNClassifyImageRequest`).
 /// No network and no image ever leaves the phone.
 struct VisionClassifier: ImageClassifying {
-    var minimumConfidence: Float = 0.1
+    var minimumConfidence: Float = 0.03
     var maxResults = 5
+
+    static let genericLabels: Set<String> = [
+        "outdoor", "indoor", "sky", "night sky", "celestial body", "moon", "structure", "material",
+        "machine", "people", "adult", "text", "document", "land", "nature", "cloudy", "sunset sunrise",
+        "water", "wood", "container", "tableware", "kitchen", "room", "clothing", "baby", "child"
+    ]
+
+    /// "night_sky" -> "Night Sky"
+    static func clean(_ identifier: String) -> String {
+        identifier.replacingOccurrences(of: "_", with: " ").capitalized
+    }
 
     func classify(_ image: UIImage) async throws -> [Prediction] {
         guard let cgImage = image.cgImage else { throw ClassifierError.badImage }
@@ -44,16 +55,15 @@ struct VisionClassifier: ImageClassifying {
             #endif
             let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
             try handler.perform([request])
-            let observations = request.results ?? []
+            let observations = (request.results ?? []).sorted { $0.confidence > $1.confidence }
             return observations
                 .filter { $0.confidence >= minimum }
+                .map { (label: Self.clean($0.identifier), confidence: Double($0.confidence)) }
+                // Vision's taxonomy contains very broad labels ("Outdoor", "Sky") that say nothing
+                // useful about a food or plant photo, so drop them.
+                .filter { !VisionClassifier.genericLabels.contains($0.label.lowercased()) }
                 .prefix(limit)
-                .map {
-                    Prediction(
-                        label: $0.identifier.replacingOccurrences(of: "_", with: " ").capitalized,
-                        confidence: Double($0.confidence)
-                    )
-                }
+                .map { Prediction(label: $0.label, confidence: $0.confidence) }
         }.value
     }
 }
