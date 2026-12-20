@@ -70,11 +70,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install XcodeGen and generate the project
+      - name: Install XcodeGen, ffmpeg and generate the project
         run: |
-          brew install xcodegen
+          brew install xcodegen ffmpeg
           xcodegen generate
-          mkdir -p build
+          mkdir -p build/frames
 
       - name: Pick an Apple TV simulator
         run: |
@@ -84,28 +84,38 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      - name: Record demo while the UI test plays a round
+      # simctl recordVideo does not work on the tvOS simulator, so we grab screenshots
+      # while the UI test plays a round and stitch them into an mp4 with ffmpeg.
+      - name: Play a round while capturing frames
         timeout-minutes: 15
         run: |
           set -o pipefail
-          # Job control gives background jobs the default SIGINT handling, so simctl can finalize the mp4.
-          set -m
-          xcrun simctl io "$TV_UDID" recordVideo --codec=h264 --force demo-tvos.mp4 > build/rec.log 2>&1 &
-          REC=$!
-          sleep 3
+          ( i=0; while true; do
+              xcrun simctl io "$TV_UDID" screenshot --type=jpeg "build/frames/$(printf %05d $i).jpg" >/dev/null 2>&1 && i=$((i+1))
+            done ) &
+          CAP=$!
+          sleep 2
           STATUS=0
           xcodebuild test \
             -project LankaLens.xcodeproj -scheme QuizNightTV \
             -destination "id=$TV_UDID" \
             -resultBundlePath build/tv-tests.xcresult | tee build/tv.log | tail -n 60 || STATUS=$?
           sleep 2
-          kill -INT $REC
-          # Never wait forever for the recorder: give it 20s to finish the file, then force-kill.
-          for _ in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
-          kill -9 $REC 2>/dev/null || true
-          echo "--- recorder log"; cat build/rec.log || true
-          ls -lh demo-tvos.mp4 || echo "demo-tvos.mp4 was NOT created"
+          kill $CAP 2>/dev/null || true
+          echo "Captured $(ls build/frames | wc -l) frames"
           exit $STATUS
+
+      - name: Build demo-tvos.mp4
+        if: always()
+        run: |
+          FRAMES=$(ls build/frames | wc -l)
+          if [ "$FRAMES" -gt 5 ]; then
+            ffmpeg -y -framerate 3 -pattern_type glob -i 'build/frames/*.jpg' \
+              -vf "scale=1280:-2,format=yuv420p" -c:v libx264 -movflags +faststart demo-tvos.mp4
+            ls -lh demo-tvos.mp4
+          else
+            echo "Not enough frames captured"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -113,6 +123,5 @@ jobs:
           name: tvos-results
           path: |
             demo-tvos.mp4
-            build/rec.log
             build/tv-tests.xcresult
             build/tv.log
